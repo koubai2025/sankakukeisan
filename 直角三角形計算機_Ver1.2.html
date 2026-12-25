@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>直角三角形計算機 Ver1.0</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0; padding: 12px; background: #f5f6f8; color: #222;
+  font-family: "Yu Gothic UI", "Meiryo", Arial, sans-serif;
+}
+.app {
+  max-width: 1100px; margin: 0 auto; background: #fff; padding: 16px;
+  border: 1px solid #ddd; border-radius: 10px;
+}
+h1 { margin: 4px 0 5px; text-align: center; font-size: 25px; }
+.sub { text-align: center; margin: 0 0 12px; color: #555; }
+button, input, select { font: inherit; }
+button {
+  cursor: pointer; border: 1px solid #bbb; border-radius: 5px;
+  background: #f5f5f5; padding: 8px 12px; color: #222;
+}
+button:active { background: #e5e5e5; }
+.top, .converter, .fields, .actions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+  gap: 8px; margin: 10px 0;
+}
+.top label, .converter label { font-size: 14px; }
+input, select {
+  min-width: 0; border: 1px solid #aaa; border-radius: 4px;
+  padding: 8px; text-align: center; background: #fff;
+}
+.small-input { width: 78px; }
+.converter {
+  padding: 12px; border: 1px solid #ccc; border-radius: 7px;
+  background: #fafafa;
+}
+.converter-title { width: 100%; text-align: center; font-weight: bold; }
+.canvas-title { text-align: center; margin: 12px 0 5px; }
+#drawing {
+  display: block; width: 100%; height: 430px; background: white;
+  border: 1px solid #ddd; border-radius: 5px;
+}
+.field {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  min-width: 145px; flex: 1;
+}
+.field label { font-size: 14px; }
+.field input { width: 115px; font-size: 16px; }
+.field button { padding: 6px 8px; }
+.field-row { display: flex; align-items: center; gap: 4px; }
+.edited { background: #e3f2fd !important; }
+#status {
+  min-height: 24px; text-align: center; color: #1a5fb4;
+  font-weight: bold; margin: 12px 0 3px; overflow-wrap: anywhere;
+}
+.note { color: #666; font-size: 12px; text-align: center; }
+@media (max-width: 650px) {
+  body { padding: 5px; }
+  .app { padding: 10px; }
+  h1 { font-size: 21px; }
+  #drawing { height: 340px; }
+  .field { min-width: 30%; flex: 1 1 30%; }
+  .field input { width: 100%; max-width: 125px; }
+  .top { gap: 6px; }
+  .top input { width: 75px; }
+  button { padding: 8px 9px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>直角三角形計算機 Ver1.0</h1>
+  <p class="sub">辺2つ、または辺1つと角度1つを入力して OK</p>
+
+  <div class="actions">
+    <button type="button" onclick="resetAll()">RESET</button>
+  </div>
+
+  <div class="top">
+    <label for="rotation">回転角度（°）</label>
+    <input class="small-input" id="rotation" type="text" value="0" inputmode="decimal">
+    <button type="button" onclick="rotateTo()">回転 OK</button>
+    <button type="button" onclick="rotate90()">90° 回転</button>
+    <button type="button" onclick="toggleMirror()">⇄ Mirror</button>
+    <label for="digits">小数桁数</label>
+    <select id="digits" onchange="digitsChanged()">
+      <option value="3">3桁</option><option value="4">4桁</option><option value="5">5桁</option>
+    </select>
+  </div>
+
+  <div class="converter">
+    <div class="converter-title">角度計算機：度・分・秒 ⇄ 小数度（双方向）</div>
+    <label>度 <input class="small-input dms" type="text" inputmode="decimal"></label>
+    <label>分 <input class="small-input dms" type="text" inputmode="decimal"></label>
+    <label>秒 <input class="small-input dms" type="text" inputmode="decimal"></label>
+    <button type="button" onclick="dmsToDecimal()">→</button>
+    <input class="small-input" id="decimal" type="text" inputmode="decimal" aria-label="小数度">
+    <span>°</span>
+    <button type="button" onclick="decimalToDms()">←</button>
+    <button type="button" onclick="clearConverter()">CLEAR</button>
+  </div>
+
+  <div class="canvas-title">三角形（直角の頂点を中心に回転・反転）</div>
+  <canvas id="drawing" width="1000" height="430"></canvas>
+
+  <div class="fields" id="fields">
+    <div class="field"><label for="a">底辺 a</label><div class="field-row"><input id="a" type="text" inputmode="decimal"><button type="button" onclick="copyValue('a')">📋</button></div></div>
+    <div class="field"><label for="b">高さ b</label><div class="field-row"><input id="b" type="text" inputmode="decimal"><button type="button" onclick="copyValue('b')">📋</button></div></div>
+    <div class="field"><label for="c">斜辺 c</label><div class="field-row"><input id="c" type="text" inputmode="decimal"><button type="button" onclick="copyValue('c')">📋</button></div></div>
+    <div class="field"><label for="A">角度 A°</label><div class="field-row"><input id="A" type="text" inputmode="decimal"><button type="button" onclick="copyValue('A')">📋</button></div></div>
+    <div class="field"><label for="B">角度 B°</label><div class="field-row"><input id="B" type="text" inputmode="decimal"><button type="button" onclick="copyValue('B')">📋</button></div></div>
+  </div>
+  <div class="actions">
+    <button type="button" onclick="calculate()">OK（計算）</button>
+    <button type="button" onclick="clearTriangle()">CLEAR（辺・角度）</button>
+  </div>
+  <div id="status">辺2つ、または辺1つ＋鋭角1つを入力してください。</div>
+  <div class="note">このHTMLファイル単体で動作します。計算にインターネット接続は必要ありません。</div>
+</div>
+
+<script>
+(function () {
+  var keys = ['a','b','c','A','B'];
+  var labels = {a:'底辺 a', b:'高さ b', c:'斜辺 c', A:'角度 A°', B:'角度 B°'};
+  var angle = 0, mirrored = false;
+  var canvas = document.getElementById('drawing');
+  var ctx = canvas.getContext ? canvas.getContext('2d') : null;
+
+  function normalize(s) {
+    return String(s).replace(/^\s+|\s+$/g, '').replace(/[０-９]/g, function(ch) {
+      return String.fromCharCode(ch.charCodeAt(0) - 65248);
+    }).replace(/．/g,'.').replace(/＋/g,'+').replace(/[−ー]/g,'-');
+  }
+  function decimals() { return parseInt(document.getElementById('digits').value,10) || 3; }
+  function fmt(x) {
+    var p = Math.pow(10, decimals());
+    return (Math.round((x + 1e-12) * p) / p).toFixed(decimals());
+  }
+  function numberFrom(el, allowBlank) {
+    var s = normalize(el.value);
+    if (!s && allowBlank) return null;
+    if (!/^\+?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) throw new Error('数字のみ入力してください。');
+    var n = Number(s);
+    if (!isFinite(n)) throw new Error('数値が大きすぎます。');
+    return n;
+  }
+  function status(s) { document.getElementById('status').innerHTML = s; }
+  function readValues() {
+    var v = {}, i, n;
+    for (i=0;i<keys.length;i++) {
+      n = numberFrom(document.getElementById(keys[i]), true);
+      if (n !== null) v[keys[i]] = n;
+    }
+    return v;
+  }
+  function showError(e) { alert(e && e.message ? e.message : String(e)); }
+
+  for (var i=0;i<keys.length;i++) {
+    (function(k) {
+      var el = document.getElementById(k);
+      el.oninput = function() { el.className = normalize(el.value) ? 'edited' : ''; };
+      el.onblur = function() {
+        var s = normalize(el.value);
+        if (!s) { el.value=''; el.className=''; return; }
+        if (!/^\+?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) {
+          el.value=''; el.className=''; status('数字以外は入力できません。'); return;
+        }
+        el.value=fmt(Number(s));
+      };
+      el.onkeydown = function(ev) {
+        ev = ev || window.event;
+        if (ev.keyCode === 13) calculate();
+      };
+    })(keys[i]);
+  }
+
+  function calculate() {
+    try {
+      var v=readValues(), sides=[], i, a,b,c,A,B,r,k;
+      for(i=0;i<3;i++) {
+        k=['a','b','c'][i];
+        if (typeof v[k] !== 'undefined') {
+          if (v[k] <= 0) throw new Error('辺の長さは0より大きくしてください。');
+          sides.push(k);
+        }
+      }
+      for(i=0;i<2;i++) {
+        k=['A','B'][i];
+        if (typeof v[k] !== 'undefined' && !(v[k]>0 && v[k]<90))
+          throw new Error('鋭角は0°より大きく90°未満にしてください。');
+      }
+      if (sides.length>=2) {
+        if (typeof v.a!=='undefined' && typeof v.b!=='undefined') {
+          a=v.a; b=v.b; c=Math.sqrt(a*a+b*b);
+        } else if (typeof v.a!=='undefined') {
+          a=v.a; c=v.c;
+          if(c<=a) throw new Error('斜辺 c は他の辺より長くしてください。');
+          b=Math.sqrt((c-a)*(c+a));
+        } else {
+          b=v.b; c=v.c;
+          if(c<=b) throw new Error('斜辺 c は他の辺より長くしてください。');
+          a=Math.sqrt((c-b)*(c+b));
+        }
+        A=Math.atan2(b,a)*180/Math.PI;
+      } else if (sides.length===1 && (typeof v.A!=='undefined' || typeof v.B!=='undefined')) {
+        A=typeof v.A!=='undefined' ? v.A : 90-v.B;
+        r=A*Math.PI/180; k=sides[0];
+        if(k==='a') { a=v.a; b=a*Math.tan(r); c=a/Math.cos(r); }
+        else if(k==='b') { b=v.b; a=b/Math.tan(r); c=b/Math.sin(r); }
+        else { c=v.c; a=c*Math.cos(r); b=c*Math.sin(r); }
+      } else {
+        throw new Error('辺2つ、または辺1つ＋角度A/Bの1つを入力してください。');
+      }
+      B=90-A;
+      if(!isFinite(a)||!isFinite(b)||!isFinite(c)||a<=0||b<=0||c<=0)
+        throw new Error('計算できない値です。');
+      var result={a:a,b:b,c:c,A:A,B:B};
+      for(i=0;i<keys.length;i++) {
+        k=keys[i];
+        var el=document.getElementById(k);
+        el.value=fmt(result[k]);
+        if(typeof v[k]!=='undefined') el.className='edited'; else el.className='';
+      }
+      status('計算完了。直角は '+fmt(90)+'° です。再計算するときは CLEAR で入力を消してください。');
+      draw();
+    } catch(e) { showError(e); }
+  }
+  window.calculate=calculate;
+
+  function draw() {
+    if(!ctx) return;
+    var rect=canvas.getBoundingClientRect();
+    var dpr=window.devicePixelRatio || 1;
+    var cssW=Math.max(300,rect.width), cssH=Math.max(250,rect.height);
+    canvas.width=Math.round(cssW*dpr); canvas.height=Math.round(cssH*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,cssW,cssH);
+    var a=1.7,b=1.0,v;
+    try {
+      v=readValues();
+      if(v.a>0 && v.b>0) { a=v.a; b=v.b; }
+      else if(v.a>0 && v.c>v.a) { a=v.a; b=Math.sqrt((v.c-v.a)*(v.c+v.a)); }
+      else if(v.b>0 && v.c>v.b) { b=v.b; a=Math.sqrt((v.c-v.b)*(v.c+v.b)); }
+    } catch(ignore) {}
+    var longest=Math.max(a,b); a/=longest; b/=longest;
+    var t=angle*Math.PI/180, co=Math.cos(t), si=Math.sin(t), sx=mirrored?-1:1;
+    function tr(x,y) { var mx=x*sx; return [mx*co-y*si,mx*si+y*co]; }
+    var vertices=[tr(0,0),tr(a,0),tr(0,-b)];
+    var labelData=[
+      [a*.5,.14,'底辺 a = '+document.getElementById('a').value],
+      [-.22,-b*.5,'高さ b = '+document.getElementById('b').value],
+      [a*.55,-b*.52-.14,'斜辺 c = '+document.getElementById('c').value],
+      [a+.18,-.07,'A = '+document.getElementById('A').value+'°'],
+      [-.12,-b-.16,'B = '+document.getElementById('B').value+'°'],
+      [-.16,.14,'90°']
+    ];
+    var pts=vertices.slice(), i, p;
+    for(i=0;i<labelData.length;i++) pts.push(tr(labelData[i][0],labelData[i][1]));
+    var minx=Infinity,maxx=-Infinity,miny=Infinity,maxy=-Infinity;
+    for(i=0;i<pts.length;i++) {
+      minx=Math.min(minx,pts[i][0]); maxx=Math.max(maxx,pts[i][0]);
+      miny=Math.min(miny,pts[i][1]); maxy=Math.max(maxy,pts[i][1]);
+    }
+    var mx=cssW<500?82:125, my=42;
+    var scale=Math.min((cssW-2*mx)/Math.max(maxx-minx,.01),(cssH-2*my)/Math.max(maxy-miny,.01));
+    var ox=cssW/2-scale*(minx+maxx)/2, oy=cssH/2-scale*(miny+maxy)/2;
+    function screen(q) { return [ox+scale*q[0],oy+scale*q[1]]; }
+    var p0=screen(vertices[0]),p1=screen(vertices[1]),p2=screen(vertices[2]);
+    ctx.beginPath(); ctx.moveTo(p0[0],p0[1]); ctx.lineTo(p1[0],p1[1]); ctx.lineTo(p2[0],p2[1]); ctx.closePath();
+    ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#111'; ctx.lineWidth=3; ctx.stroke();
+    var q=Math.min(a,b)*.10, q0=screen(tr(q,0)),q1=screen(tr(q,-q)),q2=screen(tr(0,-q));
+    ctx.beginPath(); ctx.moveTo(q0[0],q0[1]); ctx.lineTo(q1[0],q1[1]); ctx.lineTo(q2[0],q2[1]);
+    ctx.strokeStyle='#111'; ctx.lineWidth=2; ctx.stroke();
+    ctx.fillStyle='#111'; ctx.font=(cssW<500?'12px':'14px')+' "Yu Gothic UI", Meiryo, sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    for(i=0;i<labelData.length;i++) {
+      p=screen(tr(labelData[i][0],labelData[i][1]));
+      ctx.fillText(labelData[i][2],p[0],p[1]);
+    }
+  }
+  window.draw=draw;
+
+  function rotateTo() {
+    try {
+      var n=numberFrom(document.getElementById('rotation'),false);
+      angle=n%360; document.getElementById('rotation').value=fmt(angle); draw();
+    } catch(e) { alert('回転角度は0以上の数字で入力してください。'); }
+  }
+  function rotate90() {
+    angle=(angle+90)%360; document.getElementById('rotation').value=fmt(angle); draw();
+  }
+  function toggleMirror() { mirrored=!mirrored; status('図形を '+(mirrored?'反転（Mirror ON）':'通常（Mirror OFF）')+' に切り替えました。'); draw(); }
+  window.rotateTo=rotateTo; window.rotate90=rotate90; window.toggleMirror=toggleMirror;
+
+  function digitsChanged() {
+    var all=keys.concat(['rotation','decimal']);
+    var dms=document.getElementsByClassName('dms'), i, el, s;
+    for(i=0;i<all.length;i++) {
+      el=document.getElementById(all[i]); s=normalize(el.value);
+      if(s && /^\+?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) el.value=fmt(Number(s));
+    }
+    for(i=0;i<dms.length;i++) {
+      s=normalize(dms[i].value);
+      if(s && /^\+?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) dms[i].value=fmt(Number(s));
+    }
+    draw(); status('小数点以下を '+decimals()+'桁 に変更しました。');
+  }
+  window.digitsChanged=digitsChanged;
+
+  function dmsToDecimal() {
+    try {
+      var els=document.getElementsByClassName('dms'), vals=[],i,s;
+      for(i=0;i<3;i++) {
+        s=normalize(els[i].value || '0');
+        if(!/^\+?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) throw new Error('数字のみ入力してください。');
+        vals.push(Number(s));
+      }
+      if(vals[1]>=60||vals[2]>=60) throw new Error('分・秒は60未満にしてください。');
+      document.getElementById('decimal').value=fmt(vals[0]+vals[1]/60+vals[2]/3600);
+      for(i=0;i<3;i++) els[i].value=fmt(vals[i]);
+    } catch(e) { showError(e); }
+  }
+  function decimalToDms() {
+    try {
+      var val=numberFrom(document.getElementById('decimal'),false);
+      var total=Math.round(val*3600*100000)/100000;
+      var d=Math.floor(total/3600), m=Math.floor((total-d*3600)/60), s=total-d*3600-m*60;
+      var els=document.getElementsByClassName('dms'), vals=[d,m,s],i;
+      for(i=0;i<3;i++) els[i].value=fmt(vals[i]);
+      document.getElementById('decimal').value=fmt(val);
+    } catch(e) { showError(e); }
+  }
+  function clearConverter() {
+    var els=document.getElementsByClassName('dms'),i;
+    for(i=0;i<els.length;i++) els[i].value='';
+    document.getElementById('decimal').value='';
+  }
+  window.dmsToDecimal=dmsToDecimal; window.decimalToDms=decimalToDms; window.clearConverter=clearConverter;
+
+  function copyValue(k) {
+    var val=document.getElementById(k).value;
+    if(!val) { status(labels[k]+' は空欄のためコピーできません。'); return; }
+    if(navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(function(){status('「'+val+'」をコピーしました。');},function(){fallbackCopy(val);});
+    } else fallbackCopy(val);
+  }
+  function fallbackCopy(val) {
+    var temp=document.createElement('textarea'); temp.value=val; document.body.appendChild(temp);
+    temp.select();
+    try { document.execCommand('copy'); status('「'+val+'」をコピーしました。'); }
+    catch(e) { status('コピーできませんでした。数値を選択してコピーしてください。'); }
+    document.body.removeChild(temp);
+  }
+  window.copyValue=copyValue;
+
+  function clearTriangle() {
+    var i,el;
+    for(i=0;i<keys.length;i++) { el=document.getElementById(keys[i]); el.value=''; el.className=''; }
+    status('入力を消去しました。'); draw();
+  }
+  function resetAll() {
+    clearTriangle(); clearConverter(); angle=0; mirrored=false;
+    document.getElementById('rotation').value='0';
+    status('初期状態に戻しました。'); draw();
+  }
+  window.clearTriangle=clearTriangle; window.resetAll=resetAll;
+
+  if (window.addEventListener) window.addEventListener('resize',draw,false);
+  else if (window.attachEvent) window.attachEvent('onresize',draw);
+  draw();
+})();
+</script>
+</body>
+</html>
